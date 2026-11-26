@@ -28,6 +28,9 @@
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #0b1526; border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-top: 2px; }
   .seg button { font: inherit; font-size: .9rem; border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: 7px; min-height: 36px; font-weight: 600; }
   .seg button[aria-pressed="true"] { background: var(--accent); color: #06121f; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin: 4px 0 6px; }
+  .tab { font: inherit; background: transparent; border: 0; color: var(--muted); border-radius: 999px; padding: 10px 8px; font-weight: 600; min-height: 44px; }
+  .tab[aria-pressed="true"] { background: var(--accent); color: #06121f; }
   .big { text-align: center; padding: 18px 10px; }
   .big .k { color: var(--muted); font-size: .85rem; }
   .big .v { font-size: clamp(2.6rem, 14vw, 3.6rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -47,18 +50,24 @@
 <body>
 <main>
   <h1>AW189 OEI Drop-down</h1>
-  <div class="sub">CAT A offshore take-off · height loss below take-off surface (BTOS) · works offline</div>
+  <div class="sub" id="sub">CAT A offshore · OEI height loss · works offline</div>
+  <div class="tabs" role="group" aria-label="Phase">
+    <button type="button" class="tab" data-mode="to" aria-pressed="true">Take-off</button>
+    <button type="button" class="tab" data-mode="ldg" aria-pressed="false">Landing</button>
+  </div>
 
   <div class="card caution">
-    <div class="note"><b style="color:var(--warn)">Quick-reference aid.</b> From Ops Manual Part B 4.5 (page B-AW189-52), interpolated between table values. Conditions: 0 ft pressure altitude, engine A/I and HEATER off. The published table remains the reference.</div>
+    <div class="note" id="src-to"><b style="color:var(--warn)">Quick-reference aid.</b> Take-off drop-down below take-off surface (BTOS), from Ops Manual Part B 4.5 (page B-AW189-52), interpolated between table values. Conditions: 0 ft pressure altitude, engine A/I and HEATER off. The published table remains the reference.</div>
+    <div class="note" id="src-ldg" hidden><b style="color:var(--warn)">Quick-reference aid.</b> Balked landing height loss below LDP, from QRH Figures 1-41 to 1-44 (Anti Ice OFF, Heater OFF/ON), interpolated between table values. The published tables remain the reference.</div>
   </div>
 
   <div class="card">
     <h2>Conditions</h2>
     <div class="grid">
       <label>OAT (°C)<input id="oat" type="number" inputmode="decimal" placeholder="0 to 55"></label>
+      <label id="hp-wrap" hidden>Pressure altitude (ft)<input id="hp" type="number" inputmode="numeric" placeholder="−1000 to 1000"></label>
       <label>Headwind (kt)<input id="wind" type="number" inputmode="decimal" placeholder="0 to 40" value="0"></label>
-      <label class="full">Take-off weight
+      <label class="full"><span id="wlabel">Take-off weight</span>
         <input id="wt" type="number" inputmode="decimal" placeholder="e.g. 8300">
         <div class="seg" role="group" aria-label="Weight unit"><button type="button" data-u="kg" aria-pressed="true">kg</button><button type="button" data-u="lb" aria-pressed="false">lb</button></div>
       </label>
@@ -66,7 +75,7 @@
   </div>
 
   <div class="card">
-    <div class="big"><div class="k">Height loss (BTOS)</div><div class="v" id="out">—</div><div class="k" id="outsub">Enter OAT and weight</div></div>
+    <div class="big"><div class="k" id="outlabel">Height loss below take-off surface</div><div class="v" id="out">—</div><div class="k" id="outsub">Enter OAT and weight</div></div>
     <div class="msg" id="err" hidden></div>
     <div class="res" id="parts" hidden>
       <div class="box"><div class="k">From table (nil wind)</div><div class="v" id="base">—</div></div>
@@ -75,11 +84,12 @@
     <details id="det" hidden><summary>Show the table values used</summary><div id="near"></div></details>
   </div>
 
-  <div class="note">Method: height loss is read from the table by straight-line interpolation between the two nearest temperatures (1 °C steps) and weights (0.2 t steps), then the unfactored headwind correction (5 kt 0, 10 kt −30, 20 kt −92, 30 kt −145, 40 kt −198 ft) is applied, interpolated between those winds. The result is rounded up to the next foot and is never shown below 0.</div>
+  <div class="note">Method: take-off height loss is interpolated between the two nearest temperatures (1 °C steps) and weights (0.2 t steps). Landing height loss is interpolated between the nearest weights (200 kg steps), pressure altitudes (500 ft steps) and temperatures (10 °C steps, 50 to 55 °C). Then the unfactored headwind correction (5 kt 0, 10 kt −30, 20 kt −92, 30 kt −145, 40 kt −198 ft) is applied, interpolated between those winds. The result is rounded up to the next foot and is never shown below 0.</div>
 </main>
 <script>
 {
 const D = {"w":[6.4,6.6,6.8,7.0,7.2,7.4,7.6,7.8,8.0,8.2,8.4,8.6],"t":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55],"h":[[0,0,0,0,0,0,0,0,0,5,16,31],[0,0,0,0,0,0,0,0,1,6,18,33],[0,0,0,0,0,0,0,0,2,7,20,35],[0,0,0,0,0,0,0,0,3,9,22,37],[0,0,0,0,0,0,0,0,4,11,24,40],[0,0,0,0,0,0,0,0,5,13,26,43],[0,0,0,0,0,0,0,0,6,15,28,46],[0,0,0,0,0,0,0,0,7,17,30,49],[0,0,0,0,0,0,0,0,8,19,33,52],[0,0,0,0,0,0,0,0,9,21,36,55],[0,0,0,0,0,0,0,0,10,23,39,58],[0,0,0,0,0,0,0,1,11,25,42,61],[0,0,0,0,0,0,0,2,13,27,45,64],[0,0,0,0,0,0,0,3,15,29,48,67],[0,0,0,0,0,0,0,4,17,31,51,70],[0,0,0,0,0,0,0,5,19,33,54,73],[0,0,0,0,0,0,0,6,21,35,57,76],[0,0,0,0,0,0,0,8,23,38,60,80],[0,0,0,0,0,0,1,10,25,41,63,84],[0,0,0,0,0,0,2,12,27,44,65,88],[0,0,0,0,0,0,3,14,29,47,68,92],[0,0,0,0,0,0,4,16,31,50,71,96],[0,0,0,0,0,0,5,18,33,53,74,100],[0,0,0,0,0,0,6,20,35,56,77,104],[0,0,0,0,0,0,7,22,37,59,80,108],[0,0,0,0,0,0,9,24,40,62,83,112],[0,0,0,0,0,1,11,26,43,65,87,116],[0,0,0,0,0,2,13,28,46,68,91,120],[0,0,0,0,0,3,15,30,49,71,95,124],[0,0,0,0,0,4,17,32,52,74,99,128],[0,0,0,0,0,5,19,35,55,77,103,132],[0,0,0,0,0,6,21,37,58,80,107,136],[0,0,0,0,0,7,23,39,61,83,111,140],[0,0,0,0,1,8,25,41,64,86,115,144],[0,0,0,0,2,10,27,43,67,89,119,149],[0,0,0,0,3,12,29,46,70,93,123,154],[0,0,0,0,4,14,31,49,73,97,127,159],[0,0,0,0,5,16,33,52,76,101,131,164],[0,0,0,0,6,18,36,55,79,105,135,169],[0,0,0,0,7,20,38,58,82,109,139,174],[0,0,0,0,8,22,40,61,85,113,144,179],[0,0,0,0,9,24,42,64,88,117,148,184],[0,0,0,1,10,26,44,67,91,121,152,189],[0,0,0,2,11,28,46,70,94,125,156,194],[0,0,0,3,12,30,48,73,97,129,161,199],[0,0,0,4,13,32,51,76,101,133,166,204],[0,0,0,5,14,34,54,79,105,137,171,209],[0,0,0,6,16,36,57,82,109,140,176,214],[0,0,0,7,18,38,60,85,113,145,181,219],[0,0,0,8,21,40,63,88,117,149,186,225],[0,0,0,9,24,43,66,92,121,154,191,231],[0,0,0,10,26,47,69,96,125,159,196,237],[0,0,0,11,28,49,72,99,129,164,201,243],[0,0,1,13,30,51,75,103,133,168,205,249],[0,0,2,15,32,53,78,106,137,173,211,255],[0,0,3,17,34,56,81,109,141,177,217,260]],"wind":[[0,0],[5,0],[10,-30],[20,-92],[30,-145],[40,-198]]};
+const LD = {"w":[6400,6600,6800,7000,7200,7400,7600,7800,8000,8200,8400,8600],"hp":[-1000,-500,0,500,1000],"oat":[-40,-30,-20,-10,0,10,20,30,40,50,55],"h":[[[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,null],[0,0,0,0,0,0,0,0,0,0,null]],[[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,null],[0,0,0,0,0,0,0,0,0,0,null]],[[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,null],[0,0,0,0,0,0,0,0,0,0,null]],[[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,null],[0,0,0,0,0,0,0,0,0,0,null]],[[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,1,null],[0,0,0,0,0,0,0,0,0,12,null]],[[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,5],[0,0,0,0,0,0,0,0,0,7,16],[0,0,0,0,0,0,0,0,0,17,null],[0,0,0,0,0,0,0,0,9,28,null]],[[0,0,0,0,0,0,0,0,0,1,10],[0,0,0,0,0,0,0,0,0,12,21],[0,0,0,0,0,0,0,0,4,22,32],[0,0,0,0,0,0,0,0,14,33,null],[0,0,0,0,0,0,0,6,25,44,null]],[[0,0,0,0,0,0,0,0,0,16,25],[0,0,0,0,0,0,0,0,8,27,36],[0,0,0,0,0,0,0,0,19,38,47],[0,0,0,0,0,0,0,11,30,49,null],[0,0,0,0,0,0,2,21,41,61,null]],[[0,0,0,0,0,0,0,0,13,31,41],[0,0,0,0,0,0,0,4,23,42,52],[0,0,0,0,0,0,0,15,34,54,63],[0,0,0,0,0,0,6,26,45,65,null],[0,0,0,0,0,0,16,37,57,77,null]],[[0,0,0,0,0,0,0,8,27,47,56],[0,0,0,0,0,0,0,19,38,58,68],[0,0,0,0,0,0,10,30,49,69,79],[0,0,0,0,0,0,20,41,61,81,null],[0,0,0,0,0,11,31,52,72,93,null]],[[0,0,0,0,0,0,3,22,42,62,72],[0,0,0,0,0,0,13,33,53,73,83],[0,0,0,0,0,3,24,44,65,85,95],[0,0,0,0,0,14,35,56,76,97,null],[0,0,0,0,4,25,46,67,88,109,null]],[[0,0,0,0,0,0,16,37,57,77,87],[0,0,0,0,0,7,27,48,68,89,99],[0,0,0,0,0,17,38,59,80,101,111],[0,0,0,0,7,28,49,71,92,113,null],[0,0,0,0,17,39,61,82,104,126,null]]]};
 const $ = (id) => document.getElementById(id);
 const num = (el) => { const v = parseFloat(String(el.value).replace(',', '.')); return Number.isFinite(v) ? v : null; };
 let unit = 'kg';
@@ -98,6 +108,22 @@ function tableLoss(t, wT) {
   const v = h00 * (1 - a) * (1 - b) + h01 * (1 - a) * b + h10 * a * (1 - b) + h11 * a * b;
   return { v, t0, t1, w0, w1, h00, h01, h10, h11 };
 }
+let mode = 'to';
+try { if (localStorage.getItem('dd-mode') === 'ldg') mode = 'ldg'; } catch (e) {}
+function seg(xs, x) { for (let i = 0; i < xs.length - 1; i++) if (x >= xs[i] && x <= xs[i + 1]) return i; return -1; }
+function landingLoss(t, hp, kg) {
+  const wi = seg(LD.w, kg), hi = seg(LD.hp, hp), oi = seg(LD.oat, t);
+  if (wi < 0 || hi < 0 || oi < 0) return null;
+  const fw = (kg - LD.w[wi]) / (LD.w[wi + 1] - LD.w[wi]), fh = (hp - LD.hp[hi]) / (LD.hp[hi + 1] - LD.hp[hi]), fo = (t - LD.oat[oi]) / (LD.oat[oi + 1] - LD.oat[oi]);
+  let v = 0, blank = false; const used = [];
+  for (const [a, wa] of [[0, 1 - fw], [1, fw]]) for (const [b, wb] of [[0, 1 - fh], [1, fh]]) for (const [c, wc] of [[0, 1 - fo], [1, fo]]) {
+    const wgt = wa * wb * wc, val = LD.h[wi + a][hi + b][oi + c];
+    if (val === null) { if (wgt > 1e-9) blank = true; continue; }
+    v += wgt * val;
+  }
+  if (blank) return { blank: true };
+  return { v, wi, hi, oi };
+}
 function windCorr(k) { return interp1(D.wind.map((p) => p[0]), D.wind.map((p) => p[1]), k); }
 const fmtFt = (x) => Math.round(x) + ' ft';
 function calc() {
@@ -106,17 +132,35 @@ function calc() {
   $('err').hidden = true;
   if (t === null || wRaw === null) { $('out').textContent = '—'; $('outsub').textContent = 'Enter OAT and weight'; $('parts').hidden = true; $('det').hidden = true; return; }
   const kg = unit === 'kg' ? wRaw : Math.round(wRaw / LB), wT = kg / 1000;
-  if (t < 0 || t > 55) return err(`OAT ${t} °C is outside the table (0 to 55 °C).`);
+  const hp = num($('hp'));
+  if (mode === 'ldg' && hp === null) { $('out').textContent = '—'; $('outsub').textContent = 'Enter pressure altitude'; $('parts').hidden = true; $('det').hidden = true; return; }
+  if (mode === 'to' && (t < 0 || t > 55)) return err(`OAT ${t} °C is outside the table (0 to 55 °C).`);
+  if (mode === 'ldg' && (t < -40 || t > 55)) return err(`OAT ${t} °C is outside the tables (−40 to 55 °C).`);
+  if (mode === 'ldg' && (hp < -1000 || hp > 1000)) return err(`Pressure altitude ${hp} ft is outside the tables (−1000 to 1000 ft).`);
   if (wT < 6.4 - 1e-9 || wT > 8.6 + 1e-9) return err(`Weight ${Math.round(kg)} kg (${Math.round(kg * LB)} lb) is outside the table (6,400 to 8,600 kg).`);
   if (k < 0 || k > 40) return err(`Headwind ${k} kt is outside the correction table (0 to 40 kt).`);
-  const r = tableLoss(t, wT), c = windCorr(k);
+  const c = windCorr(k);
+  let r;
+  if (mode === 'ldg') {
+    const L = landingLoss(t, hp, kg);
+    if (!L) return err('Outside the landing tables.');
+    if (L.blank) return err(`No table value for ${t} °C at ${hp} ft: the QRH leaves the 55 °C column blank at 500 ft and above.`);
+    r = L;
+  } else r = tableLoss(t, wT);
   const up = (x) => Math.ceil(Math.round(x * 10) / 10);  // round up to the next foot, ignoring rounding noise
   const final = Math.max(0, up(r.v + c));
   $('out').textContent = final + ' ft';
-  $('outsub').textContent = `${t} °C · ${Math.round(kg).toLocaleString('en-US')} kg (${Math.round(kg * LB).toLocaleString('en-US')} lb) · ${k} kt headwind`;
+  $('outsub').textContent = `${mode === 'ldg' ? hp + ' ft · ' : ''}${t} °C · ${Math.round(kg).toLocaleString('en-US')} kg (${Math.round(kg * LB).toLocaleString('en-US')} lb) · ${k} kt headwind`;
   $('base').textContent = up(r.v) + ' ft';
   $('corr').textContent = (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(Math.round(c)) + ' ft';
   $('parts').hidden = false; $('det').hidden = false;
+  if (mode === 'ldg') {
+    const f = (x) => x === null ? '—' : x, W = LD.w, H = LD.hp, O = LD.oat;
+    const blk = (a) => `<table><thead><tr><th>${W[r.wi + a]} kg</th><th>${O[r.oi]} °C</th><th>${O[r.oi + 1]} °C</th></tr></thead><tbody>` +
+      [0, 1].map((b) => `<tr><td>${H[r.hi + b]} ft</td><td>${f(LD.h[r.wi + a][r.hi + b][r.oi])}</td><td>${f(LD.h[r.wi + a][r.hi + b][r.oi + 1])}</td></tr>`).join('') + '</tbody></table>';
+    $('near').innerHTML = blk(0) + blk(1) + `<div class="note" style="margin-top:6px">Interpolated nil-wind value: ${r.v.toFixed(1)} ft. Wind correction at ${k} kt: ${c.toFixed(1)} ft.</div>`;
+    return;
+  }
   const wl = (w) => w.toFixed(1) + ' t';
   $('near').innerHTML = `<table><thead><tr><th>OAT</th><th>${wl(r.w0)}</th><th>${wl(r.w1)}</th></tr></thead><tbody>
     <tr><td>${r.t0} °C</td><td>${r.h00}</td><td>${r.h01}</td></tr>
@@ -133,8 +177,21 @@ function setUnit(u) {
   calc();
 }
 document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setUnit(b.dataset.u)));
-['oat', 'wt', 'wind'].forEach((id) => $(id).addEventListener('input', calc));
+function setMode(m) {
+  mode = m;
+  try { localStorage.setItem('dd-mode', m); } catch (e) {}
+  document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  $('hp-wrap').hidden = m !== 'ldg';
+  $('src-to').hidden = m !== 'to'; $('src-ldg').hidden = m !== 'ldg';
+  $('outlabel').textContent = m === 'ldg' ? 'Height loss below LDP (balked landing)' : 'Height loss below take-off surface';
+  $('oat').placeholder = m === 'ldg' ? '−40 to 55' : '0 to 55';
+  $('wlabel').textContent = m === 'ldg' ? 'Landing weight' : 'Take-off weight';
+  calc();
+}
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+['oat', 'wt', 'wind', 'hp'].forEach((id) => $(id).addEventListener('input', calc));
 setUnit(unit);
+setMode(mode);
 if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 }
 </script>
